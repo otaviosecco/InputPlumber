@@ -1,6 +1,7 @@
 pub mod event;
 pub mod go1_driver;
 pub mod go2_driver;
+pub mod go_touchpad_driver;
 pub mod hid_report;
 
 use std::time::Duration;
@@ -9,6 +10,7 @@ use crate::input::capability::{Capability, Source};
 
 // Hardware ID's
 pub const VID: u16 = 0x17ef;
+pub const TP_IID: i32 = 0x01;
 pub const GP_IID: i32 = 0x02;
 
 // Go 1
@@ -37,15 +39,18 @@ pub const GO2_PIDS: [u16; 4] = [
     LEGO_2_FPS_PID,
 ];
 
-const CLICK_DELAY: Duration = Duration::from_millis(150);
-const RELEASE_DELAY: Duration = Duration::from_millis(30);
+const RELEASE_DELAY: Duration = Duration::from_millis(150);
 
 // Report ID's
+pub const TOUCHPAD_DATA: u8 = 0x01;
 pub const XINPUT_DATA: u8 = 0x04;
 
 // Input report sizes
+const TOUCHPAD_PACKET_SIZE: usize = 20;
 const XINPUT_PACKET_SIZE: usize = 60;
-const HID_TIMEOUT: i32 = 10;
+
+const GP_TIMEOUT: i32 = 10;
+const TP_TIMEOUT: i32 = 5;
 
 // HID Command ID's
 const XINPUT_COMMAND_ID: u8 = 0x74;
