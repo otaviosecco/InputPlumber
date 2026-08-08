@@ -18,37 +18,56 @@ matches:
   - dmi_data:
       product_name: G1617-01
       sys_vendor: GPD
+  - dmi_data:
+      product_name: G1617-02
+      sys_vendor: GPD
 
 # One or more source devices to combine into a single virtual device. The events
 # from these devices will be watched and translated according to the key map.
 source_devices:
+  # Win Mini (2023)
   - group: gamepad
     evdev:
       name: "Microsoft X-Box 360 pad"
       phys_path: "{usb-0000:63:00.3-5/input0,usb-0000:c3:00.3-5/input0}"
       handler: event*
   - group: keyboard
-    hidraw:
-      vendor_id: 0x2f24
-      product_id: 0x0135
-      interface_num: 1
-  - group: keyboard
     blocked: true
     evdev:
       name: "  Mouse for Windows"
       phys_path: usb-0000:63:00.3-3/input1
       handler: event*
+  # Win Mini (2025)
+  - group: gamepad
+    evdev:
+      name: "Microsoft X-Box 360 pad"
+      phys_path: usb-0000:c6:00.0-3.1/input0
+      handler: event*
+  - group: keyboard
+    blocked: true
+    evdev:
+      name: "  Keyboard for Windows"
+      phys_path: usb-0000:c6:00.0-3.3/input0
+      handler: event*
+  # All devices
+  - group: mouse
+    unique: false
+    blocked: true
+    evdev:
+      name: "{HTIX5288:00*}"
+      handler: event*
+  # Back Paddles
+  - group: keyboard
+    hidraw:
+      vendor_id: 0x2f24
+      product_id: 0x0135
+      interface_num: 1
+  # Touchpad
   - group: mouse
     hidraw:
       vendor_id: 0x093A
       product_id: 0x0255
       interface_num: 0
-  - group: mouse
-    unique: false
-    blocked: true
-    evdev:
-      name: "{HTIX5288:00 093A:0255 Mouse,HTIX5288:00 093A:0255 Touchpad}"
-      handler: event*
   - group: imu
     iio:
       name: "{i2c-BMI0160:00,bmi260}"
@@ -70,6 +89,3 @@ target_devices:
   - mouse
   - keyboard
   - touchpad
-
-# The ID of a device event mapping in the 'event_maps' folder
-capability_map_id: gpd3
