@@ -1,0 +1,181 @@
+# yaml-language-server: $schema=/usr/share/inputplumber/schema/device_profile_v1.json
+version: 1
+kind: DeviceProfile
+name: LOTR Keyboard and Mouse
+description: Keyboard and mouse mapped to a virtual Xbox 360 controller
+
+mapping:
+  - name: Move forward
+    source_event:
+      keyboard: KeyW
+    target_events:
+      - gamepad:
+          axis: { name: LeftStick, direction: up }
+
+  - name: Move backward
+    source_event:
+      keyboard: KeyS
+    target_events:
+      - gamepad:
+          axis: { name: LeftStick, direction: down }
+
+  - name: Move left
+    source_event:
+      keyboard: KeyA
+    target_events:
+      - gamepad:
+          axis: { name: LeftStick, direction: left }
+
+  - name: Move right
+    source_event:
+      keyboard: KeyD
+    target_events:
+      - gamepad:
+          axis: { name: LeftStick, direction: right }
+
+  - name: Camera left
+    source_event:
+      mouse:
+        motion: { direction: left, sensitivity: 0.05 }
+    target_events:
+      - gamepad:
+          axis: { name: RightStick, direction: left }
+
+  - name: Camera right
+    source_event:
+      mouse:
+        motion: { direction: right, sensitivity: 0.05 }
+    target_events:
+      - gamepad:
+          axis: { name: RightStick, direction: right }
+
+  - name: Camera up
+    source_event:
+      mouse:
+        motion: { direction: up, sensitivity: 0.05 }
+    target_events:
+      - gamepad:
+          axis: { name: RightStick, direction: up }
+
+  - name: Camera down
+    source_event:
+      mouse:
+        motion: { direction: down, sensitivity: 0.05 }
+    target_events:
+      - gamepad:
+          axis: { name: RightStick, direction: down }
+
+  - name: Right trigger
+    source_event:
+      mouse:
+        button: Left
+    target_events:
+      - gamepad:
+          trigger: { name: RightTrigger }
+
+  - name: Left trigger
+    source_event:
+      mouse:
+        button: Right
+    target_events:
+      - gamepad:
+          trigger: { name: LeftTrigger }
+
+  - name: A
+    source_event:
+      keyboard: KeySpace
+    target_events:
+      - gamepad:
+          button: South
+
+  - name: B
+    source_event:
+      keyboard: KeyE
+    target_events:
+      - gamepad:
+          button: East
+
+  - name: X
+    source_event:
+      keyboard: KeyF
+    target_events:
+      - gamepad:
+          button: West
+
+  - name: Y
+    source_event:
+      keyboard: KeyR
+    target_events:
+      - gamepad:
+          button: North
+
+  - name: Left bumper
+    source_event:
+      keyboard: KeyLeftShift
+    target_events:
+      - gamepad:
+          button: LeftBumper
+
+  - name: Right bumper
+    source_event:
+      keyboard: KeyLeftCtrl
+    target_events:
+      - gamepad:
+          button: RightBumper
+
+  - name: Left stick click
+    source_event:
+      keyboard: KeyC
+    target_events:
+      - gamepad:
+          button: LeftStick
+
+  - name: Right stick click
+    source_event:
+      mouse:
+        button: Middle
+    target_events:
+      - gamepad:
+          button: RightStick
+
+  - name: Start
+    source_event:
+      keyboard: KeyEnter
+    target_events:
+      - gamepad:
+          button: Start
+
+  - name: Select
+    source_event:
+      keyboard: KeyTab
+    target_events:
+      - gamepad:
+          button: Select
+
+  - name: D-pad up
+    source_event:
+      keyboard: KeyUp
+    target_events:
+      - gamepad:
+          button: DPadUp
+
+  - name: D-pad down
+    source_event:
+      keyboard: KeyDown
+    target_events:
+      - gamepad:
+          button: DPadDown
+
+  - name: D-pad left
+    source_event:
+      keyboard: KeyLeft
+    target_events:
+      - gamepad:
+          button: DPadLeft
+
+  - name: D-pad right
+    source_event:
+      keyboard: KeyRight
+    target_events:
+      - gamepad:
+          button: DPadRight
