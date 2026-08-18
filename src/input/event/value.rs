@@ -20,6 +20,154 @@ pub enum TranslationError {
     InvalidTargetConfig(String),
 }
 
+#[cfg(test)]
+mod tests {
+    use crate::config::DeviceProfile;
+
+    use super::*;
+
+    fn translate_profile_mapping(yaml: &str, value: InputValue) -> InputValue {
+        let profile = DeviceProfile::from_yaml(yaml.to_string()).expect("valid test profile");
+        let mapping = &profile.mapping[0];
+        let source_cap: Capability = mapping.source_event.clone().into();
+        let target_cap: Capability = mapping.target_events[0].clone().into();
+        value
+            .translate(
+                &source_cap,
+                &mapping.source_event,
+                &target_cap,
+                &mapping.target_events[0],
+            )
+            .expect("translation should succeed")
+    }
+
+    #[test]
+    fn translates_mouse_motion_to_scaled_gamepad_axis() {
+        let value = translate_profile_mapping(
+            r#"
+version: 1
+kind: DeviceProfile
+name: Test
+mapping:
+  - name: Mouse right
+    source_event:
+      mouse:
+        motion:
+          direction: right
+          sensitivity: 0.1
+    target_events:
+      - gamepad:
+          axis:
+            name: RightStick
+            direction: right
+"#,
+            InputValue::Vector2 {
+                x: Some(3.0),
+                y: None,
+            },
+        );
+
+        match value {
+            InputValue::Vector2 {
+                x: Some(x),
+                y: None,
+            } => {
+                assert!((x - 0.3).abs() < f64::EPSILON)
+            }
+            value => panic!("unexpected translated value: {value:?}"),
+        }
+    }
+
+    #[test]
+    fn clamps_mouse_motion_to_gamepad_axis_range() {
+        let value = translate_profile_mapping(
+            r#"
+version: 1
+kind: DeviceProfile
+name: Test
+mapping:
+  - name: Mouse left
+    source_event:
+      mouse:
+        motion:
+          sensitivity: 0.1
+    target_events:
+      - gamepad:
+          axis:
+            name: RightStick
+            direction: left
+"#,
+            InputValue::Vector2 {
+                x: Some(-50.0),
+                y: None,
+            },
+        );
+
+        match value {
+            InputValue::Vector2 {
+                x: Some(-1.0),
+                y: None,
+            } => {}
+            value => panic!("unexpected translated value: {value:?}"),
+        }
+    }
+
+    #[test]
+    fn translates_keyboard_key_to_gamepad_axis() {
+        let value = translate_profile_mapping(
+            r#"
+version: 1
+kind: DeviceProfile
+name: Test
+mapping:
+  - name: Move left
+    source_event:
+      keyboard: KeyA
+    target_events:
+      - gamepad:
+          axis:
+            name: LeftStick
+            direction: left
+"#,
+            InputValue::Bool(true),
+        );
+
+        match value {
+            InputValue::Vector2 {
+                x: Some(-1.0),
+                y: None,
+            } => {}
+            value => panic!("unexpected translated value: {value:?}"),
+        }
+    }
+
+    #[test]
+    fn translates_mouse_button_to_gamepad_trigger() {
+        let value = translate_profile_mapping(
+            r#"
+version: 1
+kind: DeviceProfile
+name: Test
+mapping:
+  - name: Fire
+    source_event:
+      mouse:
+        button: Left
+    target_events:
+      - gamepad:
+          trigger:
+            name: RightTrigger
+"#,
+            InputValue::Bool(true),
+        );
+
+        match value {
+            InputValue::Float(1.0) => {}
+            value => panic!("unexpected translated value: {value:?}"),
+        }
+    }
+}
+
 /// InputValue represents different ways to represent a value from an input event.
 #[derive(Debug, Clone)]
 pub enum InputValue {
@@ -399,7 +547,34 @@ impl InputValue {
             }
 
             // Mouse -> ...
-            Capability::Mouse(_) => Err(TranslationError::NotImplemented),
+            Capability::Mouse(mouse) => match mouse {
+                Mouse::Motion => match target_cap {
+                    Capability::None | Capability::NotImplemented => Ok(InputValue::None),
+                    Capability::Sync => Ok(InputValue::Bool(false)),
+                    Capability::DBus(_) => Ok(self.clone()),
+                    Capability::Gamepad(Gamepad::Axis(_)) => {
+                        self.translate_mouse_motion_to_axis(source_config, target_config)
+                    }
+                    Capability::Mouse(Mouse::Motion) => Ok(self.clone()),
+                    _ => Err(TranslationError::NotImplemented),
+                },
+                Mouse::Button(_) => match target_cap {
+                    Capability::None | Capability::NotImplemented => Ok(InputValue::None),
+                    Capability::Sync => Ok(InputValue::Bool(false)),
+                    Capability::DBus(_) => Ok(self.clone()),
+                    Capability::Gamepad(gamepad) => match gamepad {
+                        Gamepad::Button(_) => Ok(self.clone()),
+                        Gamepad::Axis(_) => self.translate_button_to_axis(target_config),
+                        Gamepad::Trigger(_) => Ok(self.translate_button_to_trigger()),
+                        _ => Err(TranslationError::NotImplemented),
+                    },
+                    Capability::Mouse(Mouse::Button(_)) | Capability::Keyboard(_) => {
+                        Ok(self.clone())
+                    }
+                    _ => Err(TranslationError::NotImplemented),
+                },
+                Mouse::Wheel => Err(TranslationError::NotImplemented),
+            },
 
             // Keyboard -> ...
             Capability::Keyboard(_) => match target_cap {
@@ -414,8 +589,8 @@ impl InputValue {
                 // Keyboard Key -> Gamepad
                 Capability::Gamepad(gamepad) => match gamepad {
                     Gamepad::Button(_) => Ok(self.clone()),
-                    Gamepad::Axis(_) => Err(TranslationError::NotImplemented),
-                    Gamepad::Trigger(_) => Err(TranslationError::NotImplemented),
+                    Gamepad::Axis(_) => self.translate_button_to_axis(target_config),
+                    Gamepad::Trigger(_) => Ok(self.translate_button_to_trigger()),
                     Gamepad::Accelerometer => Err(TranslationError::NotImplemented),
                     Gamepad::Gyro => Err(TranslationError::NotImplemented),
                     Gamepad::Dial(_) => Ok(self.clone()),
@@ -848,6 +1023,51 @@ impl InputValue {
             _ => Err(TranslationError::InvalidTargetConfig(
                 "Invalid mouse wheel config. Must be of value: up or down (Vertical) or left or right (Horizontal)".to_string(),
             )),
+        }
+    }
+
+    /// Translate relative mouse motion into a normalized gamepad axis value.
+    fn translate_mouse_motion_to_axis(
+        &self,
+        source_config: &CapabilityConfig,
+        target_config: &CapabilityConfig,
+    ) -> Result<InputValue, TranslationError> {
+        let sensitivity = source_config
+            .mouse
+            .as_ref()
+            .and_then(|mouse| mouse.motion.as_ref())
+            .and_then(|motion| motion.sensitivity)
+            .unwrap_or(0.05);
+        let axis = target_config
+            .gamepad
+            .as_ref()
+            .and_then(|gamepad| gamepad.axis.as_ref())
+            .ok_or_else(|| {
+                TranslationError::InvalidTargetConfig(
+                    "No gamepad axis config for mouse motion translation".to_string(),
+                )
+            })?;
+
+        let InputValue::Vector2 { x, y } = self else {
+            return Err(TranslationError::ImpossibleTranslation(
+                "Mouse motion must be a Vector2 value".to_string(),
+            ));
+        };
+        let scale = |value: f64| (value * sensitivity).clamp(-1.0, 1.0);
+        let mut x = x.map(scale);
+        let mut y = y.map(scale);
+        if axis.invert.unwrap_or(false) {
+            x = x.map(|value| -value);
+            y = y.map(|value| -value);
+        }
+
+        match axis.direction.as_deref() {
+            Some("horizontal" | "left" | "right") => Ok(InputValue::Vector2 { x, y: None }),
+            Some("vertical" | "up" | "down") => Ok(InputValue::Vector2 { x: None, y }),
+            Some(direction) => Err(TranslationError::InvalidTargetConfig(format!(
+                "Invalid axis direction: {direction}"
+            ))),
+            None => Ok(InputValue::Vector2 { x, y }),
         }
     }
 

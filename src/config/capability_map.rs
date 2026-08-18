@@ -296,6 +296,10 @@ pub struct MouseMotionCapability {
     pub direction: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub speed_pps: Option<u64>,
+    /// Scale relative mouse deltas into the normalized -1.0..=1.0 range used
+    /// by gamepad axes. Only used for mouse-to-axis translations.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sensitivity: Option<f64>,
 }
 
 #[derive(Debug, Deserialize, Serialize, Clone, JsonSchema, PartialEq)]

@@ -1273,6 +1273,14 @@
             "null"
           ]
         },
+        "sensitivity": {
+          "description": "Scale relative mouse deltas into the normalized -1.0..=1.0 range used\nby gamepad axes. Only used for mouse-to-axis translations.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double"
+        },
         "speed_pps": {
           "type": [
             "integer",

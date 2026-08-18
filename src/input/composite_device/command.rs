@@ -35,6 +35,7 @@ pub enum CompositeCommand {
     GetTargetCapabilities(mpsc::Sender<HashSet<Capability>>),
     GetTargetDevicePaths(mpsc::Sender<Vec<String>>),
     HandleEvent(NativeEvent),
+    CenterMouseAxis(Capability, u64),
     LoadProfileFromYaml(String, mpsc::Sender<Result<(), String>>),
     LoadProfilePath(String, mpsc::Sender<Result<(), String>>),
     ProcessEvent(String, Event),

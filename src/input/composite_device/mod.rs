@@ -107,6 +107,8 @@ pub struct CompositeDevice {
     /// a button "up" event will fire immediately after a "down" event upon
     /// physical release of the button.
     translated_recent_events: HashSet<Capability>,
+    /// Generation per translated mouse axis, used to debounce re-centering.
+    mouse_axis_generations: HashMap<Capability, u64>,
     /// Keep track of translated events we've emitted so we can send
     /// release events
     emitted_mappings: HashSet<String>,
@@ -193,6 +195,7 @@ impl CompositeDevice {
             translatable_capabilities: Vec::new(),
             translatable_active_inputs: Vec::new(),
             translated_recent_events: HashSet::new(),
+            mouse_axis_generations: HashMap::new(),
             emitted_mappings: HashSet::new(),
             intercept_mode: InterceptMode::None,
             tx: tx.clone(),
@@ -492,6 +495,21 @@ impl CompositeDevice {
                     CompositeCommand::HandleEvent(event) => {
                         if let Err(e) = self.handle_event(event).await {
                             log::error!("Failed to write event: {:?}", e);
+                        }
+                    }
+                    CompositeCommand::CenterMouseAxis(cap, generation) => {
+                        if self.mouse_axis_generations.get(&cap) == Some(&generation) {
+                            let event = NativeEvent::new_translated(
+                                Capability::Mouse(Mouse::Motion),
+                                cap,
+                                InputValue::Vector2 {
+                                    x: Some(0.0),
+                                    y: Some(0.0),
+                                },
+                            );
+                            if let Err(e) = self.write_event(event).await {
+                                log::error!("Failed to center translated mouse axis: {e}");
+                            }
                         }
                     }
                     CompositeCommand::RemoveRecentEvent(cap) => {
@@ -920,6 +938,33 @@ impl CompositeDevice {
         } else {
             vec![event]
         };
+
+        // Relative mouse motion has no release event. Re-center translated
+        // gamepad axes after the latest delta so the stick cannot latch.
+        for translated in &events {
+            if translated.get_source_capability() != Some(Capability::Mouse(Mouse::Motion))
+                || !matches!(
+                    translated.as_capability(),
+                    Capability::Gamepad(Gamepad::Axis(_))
+                )
+            {
+                continue;
+            }
+            let cap = translated.as_capability();
+            let generation = self.mouse_axis_generations.entry(cap.clone()).or_default();
+            *generation = generation.wrapping_add(1);
+            let generation = *generation;
+            let tx = self.tx.clone();
+            tokio::spawn(async move {
+                tokio::time::sleep(Duration::from_millis(12)).await;
+                if let Err(e) = tx
+                    .send(CompositeCommand::CenterMouseAxis(cap, generation))
+                    .await
+                {
+                    log::error!("Failed to schedule translated mouse axis center: {e}");
+                }
+            });
+        }
 
         // Check if we need to reverse the event list.
         if events.len() > 1 {
