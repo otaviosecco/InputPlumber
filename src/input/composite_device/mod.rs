@@ -53,6 +53,9 @@ use super::{
 /// Size of the command channel buffer for processing input events and commands.
 const BUFFER_SIZE: usize = 16384;
 
+/// Time without relative mouse motion before a translated stick returns to center.
+const MOUSE_AXIS_IDLE_TIMEOUT: Duration = Duration::from_millis(40);
+
 /// The [InterceptMode] defines whether or not inputs should be routed over
 /// DBus instead of to the target devices. This can be used by overlays to
 /// intercept input.
@@ -956,7 +959,7 @@ impl CompositeDevice {
             let generation = *generation;
             let tx = self.tx.clone();
             tokio::spawn(async move {
-                tokio::time::sleep(Duration::from_millis(12)).await;
+                tokio::time::sleep(MOUSE_AXIS_IDLE_TIMEOUT).await;
                 if let Err(e) = tx
                     .send(CompositeCommand::CenterMouseAxis(cap, generation))
                     .await
