@@ -20,7 +20,6 @@ use crate::{
         },
         InterfaceCommand,
     },
-    config::path::get_profiles_path,
     constants::{BUS_NAME, BUS_PREFIX},
     dbus::interface::{
         composite_device::CompositeDeviceInterfaceProxy,
@@ -48,8 +47,6 @@ pub struct DeviceTestMenu {
     rx_reports: mpsc::Receiver<Vec<u8>>,
     rx_capabilities: mpsc::Receiver<Vec<u8>>,
     device_path: String,
-    profile: Option<String>,
-    profile_path: Option<String>,
     target_device_types: Vec<TargetDeviceTypeId>,
     intercept_mode: u32,
     ui_buttons: Vec<ButtonGauge>,
@@ -81,23 +78,6 @@ impl DeviceTestMenu {
             target_device_types.push(device_type);
         }
 
-        // Save the current profile path so it can be restored
-        let profile_path = {
-            let path = device.profile_path().await?;
-            if path.is_empty() {
-                None
-            } else {
-                Some(path)
-            }
-        };
-        let profile = 'profile: {
-            if profile_path.is_some() {
-                break 'profile None;
-            }
-            let data = device.get_profile_yaml().await?;
-            Some(data)
-        };
-
         // Save the current intercept mode so it can be restored
         let intercept_mode = device.intercept_mode().await?;
 
@@ -113,14 +93,6 @@ impl DeviceTestMenu {
         // Disable intercept mode
         if intercept_mode != 0 {
             device.set_intercept_mode(0).await?;
-        }
-
-        // Set the debug profile
-        {
-            let profile_dir = get_profiles_path();
-            let profile_path = profile_dir.join("debug.yaml");
-            let profile_path = profile_path.to_string_lossy().to_string();
-            device.load_profile_path(profile_path).await?;
         }
 
         // Create channels to listen for input reports
@@ -145,8 +117,6 @@ impl DeviceTestMenu {
         Ok(Self {
             conn: conn.clone(),
             device_path: dbus_path.to_string(),
-            profile,
-            profile_path,
             rx_disconnect,
             rx_reports,
             rx_capabilities,
@@ -168,8 +138,6 @@ impl DeviceTestMenu {
         let dbus_path = self.device_path.clone();
         let target_device_types = self.target_device_types.clone();
         let intercept_mode = self.intercept_mode;
-        let profile = self.profile.clone();
-        let profile_path = self.profile_path.clone();
         tokio::task::spawn(async move {
             // Create a reference to the composite device
             let device = CompositeDeviceInterfaceProxy::builder(&conn)
@@ -178,13 +146,6 @@ impl DeviceTestMenu {
                 .build()
                 .await
                 .unwrap();
-
-            // Restore the profile
-            if let Some(profile_path) = profile_path {
-                let _ = device.load_profile_path(profile_path).await;
-            } else if let Some(profile) = profile {
-                let _ = device.load_profile_from_yaml(profile).await;
-            }
 
             // Restore the target devices of the device
             let target_devices = target_device_types

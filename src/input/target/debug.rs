@@ -193,12 +193,13 @@ impl TargetInputDevice for DebugDevice {
     ) -> Result<(), InputError> {
         self.composite_device = Some(composite_device.clone());
 
-        // Spawn a task to asyncronously fetch the source capabilities of
-        // the composite device.
+        // Display the capabilities handled by the real target devices. This
+        // makes the debug view describe the mapped output rather than the raw
+        // keyboard and mouse sources.
         let (tx, rx) = mpsc::channel(1);
         tokio::task::spawn(async move {
             log::debug!("Getting capabilities from the composite device!");
-            let capabilities = match composite_device.get_capabilities().await {
+            let capabilities = match composite_device.get_target_capabilities().await {
                 Ok(caps) => caps,
                 Err(e) => {
                     log::warn!("Failed to fetch composite device capabilities: {e:?}");
